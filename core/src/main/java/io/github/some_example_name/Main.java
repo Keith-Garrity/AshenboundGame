@@ -357,85 +357,109 @@ public class Main extends ApplicationAdapter {
     private void drawMap() {
         // Draw parchment background
         batch.draw(mapBackground, 0, 0, 1920, 1080);
-        // Draw title and floor
+        // Get available and previously visited locations
+        List<MapNode> availableNodes = gameMap.getAvailableNodes();
+        List<MapNode> visibleNodes = new java.util.ArrayList<>();
+        // Keep the starting location, completed locations,
+        // visited locations, and currently available locations visible
+        for (List<MapNode> floor : gameMap.getFloors()) {
+            for (MapNode node : floor) {
+                if (node.getType() == MapNode.NodeType.START
+                    || node.isCompleted()
+                    || node.isVisited()
+                    || availableNodes.contains(node)) {
+
+                    visibleNodes.add(node);
+                }
+            }
+        }
+        // Draw title and floor information while SpriteBatch is active
         font.setColor(Color.BLACK);
-        font.draw(batch, "ASHENBOUND", 100, 1000);
+        font.draw(batch, "ASHENBOUND", 150, 1000);
         font.draw(batch,
             "Floor: " + (gameMap.getCurrentFloor() + 1) + " / 20",
             1450, 1000);
-        // Draw paths behind the nodes
+
+        // IMPORTANT: End SpriteBatch before using ShapeRenderer
         batch.end();
-        shapeRenderer.setProjectionMatrix(
-            viewport.getCamera().combined
-        );
+        shapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
+        // Draw paths between visible locations
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         shapeRenderer.setColor(Color.BROWN);
-        for (List<MapNode> floor : gameMap.getFloors()) {
-            for (MapNode node : floor) {
-                for (MapNode connected : node.getConnectedNodes()) {
+        for (int i = 0; i < visibleNodes.size(); i++) {
+            for (int j = i + 1; j < visibleNodes.size(); j++) {
+                MapNode nodeA = visibleNodes.get(i);
+                MapNode nodeB = visibleNodes.get(j);
+                if (nodeA.getConnectedNodes().contains(nodeB)
+                    || nodeB.getConnectedNodes().contains(nodeA)) {
                     shapeRenderer.line(
-                        node.getX(), node.getY(),
-                        connected.getX(), connected.getY()
+                        nodeA.getX(), nodeA.getY(),
+                        nodeB.getX(), nodeB.getY()
                     );
                 }
             }
         }
         shapeRenderer.end();
-        batch.begin();
-
-        // Draw glowing outlines around elite nodes
+        // Draw elite enemy outlines
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        for (List<MapNode> floor : gameMap.getFloors()) {
-            for (MapNode node : floor) {
-                if (node.getType() == MapNode.NodeType.ELITE) {
-                    // Outer glow
-                    shapeRenderer.setColor(Color.ORANGE);
-                    shapeRenderer.circle(
-                        node.getX(),
-                        node.getY(),
-                        35
-                    );
-                    // Inner glow
-                    shapeRenderer.setColor(Color.GOLD);
-                    shapeRenderer.circle(
-                        node.getX(),
-                        node.getY(),
-                        29
-                    );
-                }
-            }
-        }
-        shapeRenderer.end();
+        for (MapNode node : availableNodes) {
+            if (node.getType() == MapNode.NodeType.ELITE) {
+                shapeRenderer.setColor(Color.ORANGE);
+                shapeRenderer.circle(node.getX(), node.getY(), 35);
 
-        // Draw nodes
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        for (List<MapNode> floor : gameMap.getFloors()) {
-            for (MapNode node : floor) {
-                Color nodeColor = getNodeColor(node);
-                shapeRenderer.setColor(nodeColor);
-                shapeRenderer.circle(
-                    node.getX(),
-                    node.getY(),
-                    24
-                );
+                shapeRenderer.setColor(Color.GOLD);
+                shapeRenderer.circle(node.getX(), node.getY(), 29);
             }
         }
         shapeRenderer.end();
-        // Draw node labels
-        font.setColor(Color.BLACK);
-        for (List<MapNode> floor : gameMap.getFloors()) {
-            for (MapNode node : floor) {
-                String label = node.getType().name();
-                font.draw(
-                    batch,
-                    label,
-                    node.getX() - 45,
-                    node.getY() - 35
-                );
-            }
+        // Draw visible map locations
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        for (MapNode node : visibleNodes) {
+            shapeRenderer.setColor(getNodeColor(node));
+            shapeRenderer.circle(node.getX(), node.getY(), 24);
         }
-        font.setColor(Color.WHITE);
+        shapeRenderer.end();
+        // IMPORTANT: Restart SpriteBatch before drawing text
+        batch.begin();
+        // DRAW NODE LABELS TO THE RIGHT
+        font.setColor(Color.BLACK);
+        for (MapNode node : visibleNodes) {
+            font.draw(
+                batch,
+                node.getType().name(),
+                node.getX() + 35,
+                node.getY() + 8
+            );
+        }
+        // MAP KEY - TOP LEFT
+        font.setColor(Color.BLACK);
+        font.draw(batch, "MAP KEY", 150, 925);
+
+        batch.setColor(Color.YELLOW);
+        batch.draw(pixel, 150, 850, 25, 25);
+        font.draw(batch, "Enemy", 190, 870);
+
+        batch.setColor(Color.ORANGE);
+        batch.draw(pixel, 150, 805, 25, 25);
+        font.draw(batch, "Elite Enemy", 190, 825);
+
+        batch.setColor(Color.GREEN);
+        batch.draw(pixel, 150, 760, 25, 25);
+        font.draw(batch, "Rest Site", 190, 780);
+
+        batch.setColor(Color.BLUE);
+        batch.draw(pixel, 150, 715, 25, 25);
+        font.draw(batch, "Random Event", 190, 735);
+
+        batch.setColor(Color.SCARLET);
+        batch.draw(pixel, 150, 670, 25, 25);
+        font.draw(batch, "Boss", 190, 690);
+
+        batch.setColor(Color.GRAY);
+        batch.draw(pixel, 150, 625, 25, 25);
+        font.draw(batch, "Previous Location", 190, 645);
     }
+
 
     private Color getNodeColor(MapNode node) {
         if (node.isCompleted()) {
