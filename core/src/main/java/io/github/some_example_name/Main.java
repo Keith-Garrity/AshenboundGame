@@ -14,6 +14,10 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Vector2;
+import java.util.List;
+import java.util.Random;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class Main extends ApplicationAdapter {
@@ -63,12 +67,23 @@ public class Main extends ApplicationAdapter {
     private Texture pixel;
     private boolean characterOverview = false;
 
+    // Map system
+    private GameMap gameMap;
+    private Texture mapBackground;
+    private ShapeRenderer shapeRenderer;
+
+    private boolean inMap = false;
+    private boolean combatStartedFromMap = false;
+
+    private final Random random = new Random();
 
     @Override
     public void create() {
         batch = new SpriteBatch();
         image = new Texture("ashenbound_title.png");
         gameBackground = new Texture("ashenbound_title_bg.png");
+        mapBackground = new Texture("map_scroll.png");
+        shapeRenderer = new ShapeRenderer();
 
         Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixmap.setColor(Color.WHITE);
@@ -330,6 +345,143 @@ public class Main extends ApplicationAdapter {
         font.setColor(Color.WHITE);
     }
 
+    private void drawMap() {
+        // Draw parchment background
+        batch.draw(mapBackground, 0, 0, 1920, 1080);
+        // Draw title and floor
+        font.setColor(Color.BLACK);
+        font.draw(batch, "ASHENBOUND", 100, 1000);
+        font.draw(batch,
+            "Floor: " + (gameMap.getCurrentFloor() + 1) + " / 20",
+            1450, 1000);
+        // Draw paths behind the nodes
+        batch.end();
+        shapeRenderer.setProjectionMatrix(
+            viewport.getCamera().combined
+        );
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(Color.BROWN);
+        for (List<MapNode> floor : gameMap.getFloors()) {
+            for (MapNode node : floor) {
+                for (MapNode connected : node.getConnectedNodes()) {
+                    shapeRenderer.line(
+                        node.getX(), node.getY(),
+                        connected.getX(), connected.getY()
+                    );
+                }
+            }
+        }
+        shapeRenderer.end();
+        batch.begin();
+        // Draw nodes
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        for (List<MapNode> floor : gameMap.getFloors()) {
+            for (MapNode node : floor) {
+                Color nodeColor = getNodeColor(node);
+                shapeRenderer.setColor(nodeColor);
+                shapeRenderer.circle(
+                    node.getX(),
+                    node.getY(),
+                    24
+                );
+            }
+        }
+        shapeRenderer.end();
+        // Draw node labels
+        font.setColor(Color.BLACK);
+        for (List<MapNode> floor : gameMap.getFloors()) {
+            for (MapNode node : floor) {
+                String label = node.getType().name();
+                font.draw(
+                    batch,
+                    label,
+                    node.getX() - 45,
+                    node.getY() - 35
+                );
+            }
+        }
+        font.setColor(Color.WHITE);
+    }
+
+    private Color getNodeColor(MapNode node) {
+        if (node.isCompleted()) {
+            return Color.GRAY;
+        }
+        if (node.isVisited()) {
+            return Color.GOLD;
+        }
+        switch (node.getType()) {
+            case START:
+                return Color.GOLD;
+            case ENEMY:
+                return Color.SCARLET;
+            case ELITE:
+                return Color.RED;
+            case REST:
+                return Color.GREEN;
+            case RANDOM:
+                return Color.PURPLE;
+            case BOSS:
+                return Color.ORANGE;
+            default:
+                return Color.WHITE;
+        }
+    }
+
+    private void updateMap() {
+        if (!Gdx.input.justTouched()) {
+            return;
+        }
+        Vector2 mousePosition = new Vector2(
+            Gdx.input.getX(),
+            Gdx.input.getY()
+        );
+        viewport.unproject(mousePosition);
+        for (MapNode node : gameMap.getAvailableNodes()) {
+            float dx = mousePosition.x - node.getX();
+            float dy = mousePosition.y - node.getY();
+            float distanceSquared = dx * dx + dy * dy;
+            if (distanceSquared <= 24 * 24) {
+                if (gameMap.selectNode(node)) {
+                    switch (node.getType()) {
+                        case ENEMY:
+                            combatStartedFromMap = true;
+                            startCombat(createRandomEnemy());
+                            break;
+                        case ELITE:
+                        case BOSS:
+                            combatStartedFromMap = true;
+                            startCombat(new Wolf()); // Temporary set as the boss
+                            break;
+                        case REST:
+                        case RANDOM:
+                            // Temporary behavior until these events
+                            // have their own screens.
+                            gameMap.completeCurrentNode();
+                            break;
+                        default:
+                            break;
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    private Enemy createRandomEnemy() {
+        int enemyChoice = random.nextInt(3);
+        switch (enemyChoice) {
+            case 0:
+                return new Wolf();
+            case 1:
+                return new Zombie();
+            case 2:
+                return new Bandit();
+            default:
+                return new Wolf();
+        }
+    }
+
     private void startCombat(Enemy enemy) {
         // Initialize combat FIRST
         combat = new Combat(player, enemy);
@@ -462,8 +614,16 @@ public class Main extends ApplicationAdapter {
             }
         } else if (combatDoneButton.update(viewport)) {
             inCombat = false;
-            if (!combat.playerWon()) {
-                inGame = false;               // you lost: back to the title screen
+            if (combat.playerWon()) {
+                if (combatStartedFromMap) {
+                    gameMap.completeCurrentNode();
+                    inMap = true;
+                    combatStartedFromMap = false;
+                }
+            } else {
+                inGame = false;
+                inMap = false;
+                combatStartedFromMap = false;
             }
         }
 
@@ -477,10 +637,12 @@ public class Main extends ApplicationAdapter {
         // ---------- LOGIC ----------
         if (characterCreation) {
             updateCharacterCreation();
-        } else if (characterOverview){
+        } else if (characterOverview) {
             if (beginAdventureButton.update(viewport)) {
                 characterOverview = false;
                 inGame = true;
+                gameMap = new GameMap();
+                inMap = true;
             }
         } else if (!inGame) {
             if (newGameButton.update(viewport)) {
@@ -502,8 +664,10 @@ public class Main extends ApplicationAdapter {
             }
         } else if (inCombat){
             updateCombat();
-        }
-        else { // game screen
+        } else if (inMap) {
+            updateMap();
+
+        } else { // game screen
             if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
                 startCombat(new Wolf());
             }
@@ -542,6 +706,8 @@ public class Main extends ApplicationAdapter {
             quitButton.draw(batch);
         } else if (inCombat) {
             drawCombat();
+        } else if (inMap) {
+            drawMap();
         } else {
             // Normal gameplay screen
             batch.draw(gameBackground, 0, 0, 1920, 1080);
@@ -567,6 +733,13 @@ public class Main extends ApplicationAdapter {
         }
         if (pixel != null) {
             pixel.dispose();
+        }
+        if (mapBackground != null) {
+            mapBackground.dispose();
+        }
+
+        if (shapeRenderer != null) {
+            shapeRenderer.dispose();
         }
     }
 }
