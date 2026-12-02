@@ -9,7 +9,7 @@ public class Character {
     private int maxHealth;
     private int health;
     public int statPoints = 0;
-
+    private Inventory inventory = new Inventory();
     /** Make a character with a name you choose. */
     public Character(String name, CharacterClass characterClass, Gender gender) {
         this.name = name;
@@ -19,12 +19,10 @@ public class Character {
         this.maxHealth = characterClass.getMaxHealth();
         this.health = maxHealth;
     }
-
     /** Make a character with a random name that fits the gender. */
     public Character(CharacterClass characterClass, Gender gender) {
         this(NameGenerator.randomName(gender), characterClass, gender);
     }
-
     /** File to load for this character's picture, e.g. "characters/knight_male.png". */
     public String getImagePath() {
         return "characters/" + characterClass.getName().toLowerCase()
@@ -61,5 +59,18 @@ public class Character {
         int healingAmount = (int) Math.ceil(maxHealth * 0.30);
 
         health = Math.min(maxHealth, health + healingAmount);
+    }
+
+    public Inventory getInventory() {
+        return inventory;
+    }
+
+    public boolean useHealthPotion() {
+        if (inventory.usePotion()) {
+            int healingAmount = (int) Math.ceil(maxHealth * 0.30);
+            health = Math.min(maxHealth, health + healingAmount);
+            return true;
+        }
+        return false;
     }
 }

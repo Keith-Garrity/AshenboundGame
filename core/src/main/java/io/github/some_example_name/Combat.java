@@ -34,9 +34,16 @@ public class Combat {
 
         if (a.getDamage() > 0) {
             // a little stronger at higher levels; the enemy's defense reduces it (always at least 1)
-            int damage = Math.max(1, a.getDamage() + player.getLevel() - 1 - enemy.getDefense());
+            //incorporates items with get inventory
+            int baseDamage = Math.max(1,
+                a.getDamage() + player.getLevel() - 1 - enemy.getDefense()
+            );
+            int damage = (int) Math.ceil(
+                baseDamage * player.getInventory().getDamageMultiplier()
+            );
             enemy.takeDamage(damage);
             parts.add("deals " + damage + " damage");
+
         }
         if (a.getBlock() > 0) {
             playerBlock += a.getBlock();
@@ -81,7 +88,7 @@ public class Combat {
             addLog(player.getName() + " is defeated!");
         }
 
-        playerBlock = 0;                              // Block wears off when the new round starts
+        playerBlock = player.getInventory().getBlockBonus();             // Block wears off when the new round starts
         for (int i = 0; i < cooldownLeft.length; i++) {
             if (cooldownLeft[i] > 0) cooldownLeft[i]--;
         }

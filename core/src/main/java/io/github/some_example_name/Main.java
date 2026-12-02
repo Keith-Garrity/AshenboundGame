@@ -80,6 +80,11 @@ public class Main extends ApplicationAdapter {
     private Texture restSiteBackground;
     private boolean inRestSite = false;
 
+    //invetory screen
+    private boolean inventoryOpen = false;
+    private List<Item> droppedItems = new java.util.ArrayList<>();
+    private boolean dropsGenerated = false;
+
     @Override
     public void create() {
         batch = new SpriteBatch();
@@ -458,6 +463,16 @@ public class Main extends ApplicationAdapter {
     }
 
     private void updateMap() {
+        // Open or close inventory
+        if (Gdx.input.isKeyJustPressed(Input.Keys.I)) {
+            inventoryOpen = !inventoryOpen;
+            return;
+        }
+        // If inventory is open, handle inventory clicks instead
+        if (inventoryOpen) {
+            updateInventory();
+            return;
+        }
         if (!Gdx.input.justTouched()) {
             return;
         }
@@ -483,16 +498,14 @@ public class Main extends ApplicationAdapter {
                             break;
                         case BOSS:
                             combatStartedFromMap = true;
-                            startCombat(new Wolf()); // Temporary set as the boss
+                            startCombat(new Wolf());
                             break;
                         case REST:
                             inRestSite = true;
                             inMap = false;
                             break;
                         case RANDOM:
-                            // Temporary behavior until these events
-                            // have their own screens.
-                            gameMap.completeCurrentNode();
+                            startRandomEvent();
                             break;
                         default:
                             break;
@@ -501,6 +514,135 @@ public class Main extends ApplicationAdapter {
                 return;
             }
         }
+    }
+
+    private void updateInventory() {
+        if (!Gdx.input.justTouched()) {
+            return;
+        }
+        Vector2 mousePosition = new Vector2(
+            Gdx.input.getX(),
+            Gdx.input.getY()
+        );
+        viewport.unproject(mousePosition);
+        Inventory inventory = player.getInventory();
+        // Weapon slot
+        if (mousePosition.x >= 200 && mousePosition.x <= 850 &&
+            mousePosition.y >= 650 && mousePosition.y <= 820) {
+            if (inventory.getWeapon() != null) {
+                if (inventory.isWeaponEquipped()) {
+                    inventory.unequipWeapon();
+                } else {
+                    inventory.equipWeapon(
+                        player.getCharacterClass().getName()
+                    );
+                }
+            }
+        }
+        // Armor slot
+        else if (mousePosition.x >= 200 && mousePosition.x <= 850 &&
+            mousePosition.y >= 420 && mousePosition.y <= 590) {
+            if (inventory.getArmor() != null) {
+                if (inventory.isArmorEquipped()) {
+                    inventory.unequipArmor();
+                } else {
+                    inventory.equipArmor();
+                }
+            }
+        }
+        // Potion slot
+        else if (mousePosition.x >= 200 && mousePosition.x <= 850 &&
+            mousePosition.y >= 180 && mousePosition.y <= 360) {
+            player.useHealthPotion();
+        }
+    }
+
+    private void drawInventory() {
+        Inventory inventory = player.getInventory();
+        // Background
+        batch.draw(gameBackground, 0, 0, 1920, 1080);
+        // Dark overlay
+        batch.setColor(0.02f, 0.02f, 0.05f, 0.85f);
+        batch.draw(pixel, 0, 0, 1920, 1080);
+        batch.setColor(Color.WHITE);
+        // Title
+        font.setColor(Color.GOLD);
+        font.draw(batch, "INVENTORY", 0, 990, 1920,
+            Align.center, false);
+        font.setColor(Color.WHITE);
+        font.draw(batch, "Press I to return to the map",
+            0, 80, 1920, Align.center, false);
+        // Weapon panel
+        drawPanel(200, 650, 650, 170);
+        font.setColor(Color.GOLD);
+        font.draw(batch, "WEAPON", 250, 785);
+        font.setColor(Color.WHITE);
+        if (inventory.getWeapon() != null) {
+            font.draw(batch,
+                inventory.getWeapon().getDisplayName(),
+                250, 730);
+            font.draw(batch,
+                inventory.getWeapon().getDescription(),
+                250, 685);
+            font.setColor(
+                inventory.isWeaponEquipped() ? Color.GREEN : Color.YELLOW
+            );
+            font.draw(batch,
+                inventory.isWeaponEquipped() ? "EQUIPPED" : "CLICK TO EQUIP",
+                650, 730);
+        } else {
+            font.draw(batch, "No weapon found", 250, 720);
+        }
+        // Armor panel
+        drawPanel(200, 420, 650, 170);
+        font.setColor(Color.GOLD);
+        font.draw(batch, "ARMOR", 250, 555);
+        font.setColor(Color.WHITE);
+        if (inventory.getArmor() != null) {
+            font.draw(batch,
+                inventory.getArmor().getDisplayName(),
+                250, 500);
+            font.draw(batch,
+                inventory.getArmor().getDescription(),
+                250, 455);
+            font.setColor(
+                inventory.isArmorEquipped() ? Color.GREEN : Color.YELLOW
+            );
+            font.draw(batch,
+                inventory.isArmorEquipped() ? "EQUIPPED" : "CLICK TO EQUIP",
+                650, 500);
+        } else {
+            font.draw(batch, "No armor found", 250, 490);
+        }
+        // Potion panel
+        drawPanel(200, 180, 650, 180);
+        font.setColor(Color.GOLD);
+        font.draw(batch, "HEALTH POTIONS", 250, 325);
+        font.setColor(Color.WHITE);
+        font.draw(batch,
+            "Potions: " + inventory.getPotions() + " / 2",
+            250, 270);
+        font.draw(batch, "Click to use a potion",
+            250, 220);
+        // Character panel on the right
+        drawPanel(1050, 180, 650, 640);
+        font.setColor(Color.GOLD);
+        font.draw(batch, "CHARACTER", 1050, 785, 650,
+            Align.center, false);
+        // Character portrait
+        if (portrait != null) {
+            batch.draw(portrait, 1210, 330, 330, 420);
+        }
+        font.setColor(Color.WHITE);
+        font.draw(batch, player.getName(),
+            1050, 285, 650, Align.center, false);
+        font.draw(batch,
+            "Class: " + player.getCharacterClass().getName(),
+            1050, 235, 650, Align.center, false);
+        font.draw(batch,
+            "HP: " + player.getHealth() + " / " + player.getMaxHealth(),
+            1050, 190, 650, Align.center, false);
+        font.setColor(Color.WHITE);
     }
 
     private Enemy createRandomEnemy() {
@@ -571,12 +713,34 @@ public class Main extends ApplicationAdapter {
         }
     }
 
+    private void startRandomEvent() {
+        int eventChoice = random.nextInt(3);
+        switch (eventChoice) {
+            case 0:
+                // Regular enemy
+                combatStartedFromMap = true;
+                startCombat(createRandomEnemy());
+                break;
+            case 1:
+                // Elite enemy
+                combatStartedFromMap = true;
+                startCombat(createRandomElite());
+                break;
+            case 2:
+                // Rest site
+                inMap = false;
+                inRestSite = true;
+                break;
+        }
+    }
+
     private void startCombat(Enemy enemy) {
-        // Initialize combat FIRST
         combat = new Combat(player, enemy);
+        // Reset item drops for the new encounter
+        droppedItems.clear();
+        dropsGenerated = false;
         // Load enemy image
         enemyTexture = new Texture(enemy.getImagePath());
-        // Switch to combat screen LAST
         inCombat = true;
         System.out.println("Combat started against " + enemy.getName());
     }
@@ -682,14 +846,46 @@ public class Main extends ApplicationAdapter {
             font.setColor(combat.playerWon() ? Color.GOLD : Color.RED);
             font.draw(batch,
                 combat.playerWon() ? "VICTORY!" : "DEFEAT",
-                600, 590, 720, Align.center, false);
+                600, 620, 720, Align.center, false
+            );
             font.setColor(Color.WHITE);
+            if (combat.playerWon()) {
+                if (droppedItems.isEmpty()) {
+                    font.draw(batch,
+                        "No items dropped.",
+                        600, 550, 720, Align.center, false
+                    );
+                } else {
+                    font.setColor(Color.GREEN);
+                    font.draw(batch,
+                        "ITEMS FOUND!",
+                        600, 565, 720, Align.center, false
+                    );
+                    font.setColor(Color.WHITE);
+                    float dropY = 515;
+                    for (Item item : droppedItems) {
+                        font.draw(batch,
+                            "+ " + item.getDisplayName(),
+                            600, dropY, 720, Align.center, false
+                        );
+                        dropY -= 40;
+                    }
+                }
+            }
             combatDoneButton.draw(batch);
         }
         font.setColor(Color.WHITE);
     }
 
     private void updateCombat() {
+        // Generate item drops once when the player wins
+        if (combat.isOver() && combat.playerWon()
+            && combatStartedFromMap && !dropsGenerated) {
+            droppedItems = player.getInventory().rollEnemyDrops(
+                player.getCharacterClass().getName()
+            );
+            dropsGenerated = true;
+        }
         if (!combat.isOver()) {
             for (int i = 0; i < abilityButtons.length; i++) {
                 Ability ability = combat.getAbilities().get(i);
@@ -801,7 +997,11 @@ public class Main extends ApplicationAdapter {
         } else if (inRestSite) {
             drawRestSite();
         } else if (inMap) {
-            drawMap();
+            if (inventoryOpen) {
+                drawInventory();
+            } else {
+                drawMap();
+            }
         } else {
             // Normal gameplay screen
             batch.draw(gameBackground, 0, 0, 1920, 1080);
