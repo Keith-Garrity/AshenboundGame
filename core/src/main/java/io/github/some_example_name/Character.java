@@ -56,4 +56,10 @@ public class Character {
     public int getLevel() { return level; }
     public int getMaxHealth() { return maxHealth; }
     public int getHealth() { return health; }
+
+    public void healAtRestSite() {
+        int healingAmount = (int) Math.ceil(maxHealth * 0.30);
+
+        health = Math.min(maxHealth, health + healingAmount);
+    }
 }

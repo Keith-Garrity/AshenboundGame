@@ -77,12 +77,16 @@ public class Main extends ApplicationAdapter {
 
     private final Random random = new Random();
 
+    private Texture restSiteBackground;
+    private boolean inRestSite = false;
+
     @Override
     public void create() {
         batch = new SpriteBatch();
         image = new Texture("ashenbound_title.png");
         gameBackground = new Texture("ashenbound_title_bg.png");
         mapBackground = new Texture("map_scroll.png");
+        restSiteBackground = new Texture("rest_site.png");
         shapeRenderer = new ShapeRenderer();
 
         Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
@@ -482,6 +486,9 @@ public class Main extends ApplicationAdapter {
                             startCombat(new Wolf()); // Temporary set as the boss
                             break;
                         case REST:
+                            inRestSite = true;
+                            inMap = false;
+                            break;
                         case RANDOM:
                             // Temporary behavior until these events
                             // have their own screens.
@@ -513,6 +520,44 @@ public class Main extends ApplicationAdapter {
     private Enemy createRandomElite() {
         Enemy basicEnemy = createRandomEnemy();
         return new EliteEnemy(basicEnemy);
+    }
+
+    private void drawRestSite() {
+        batch.draw(restSiteBackground, 0, 0, 1920, 1080);
+        font.setColor(Color.WHITE);
+        font.draw(
+            batch,
+            "REST SITE",
+            850,
+            950
+        );
+        font.draw(
+            batch,
+            "Continue",
+            875,
+            150
+        );
+        font.setColor(Color.WHITE);
+    }
+
+    private void updateRestSite() {
+        if (Gdx.input.justTouched()) {
+            Vector2 mousePosition = new Vector2(
+                Gdx.input.getX(),
+                Gdx.input.getY()
+            );
+            viewport.unproject(mousePosition);
+            // Continue button area
+            if (mousePosition.x >= 810 &&
+                mousePosition.x <= 1110 &&
+                mousePosition.y >= 90 &&
+                mousePosition.y <= 190) {
+                player.healAtRestSite();
+                gameMap.completeCurrentNode();
+                inRestSite = false;
+                inMap = true;
+            }
+        }
     }
 
     private void startCombat(Enemy enemy) {
@@ -697,6 +742,9 @@ public class Main extends ApplicationAdapter {
             }
         } else if (inCombat){
             updateCombat();
+        }
+        else if (inRestSite) {
+            updateRestSite();
         } else if (inMap) {
             updateMap();
 
@@ -739,6 +787,8 @@ public class Main extends ApplicationAdapter {
             quitButton.draw(batch);
         } else if (inCombat) {
             drawCombat();
+        } else if (inRestSite) {
+            drawRestSite();
         } else if (inMap) {
             drawMap();
         } else {
@@ -770,10 +820,13 @@ public class Main extends ApplicationAdapter {
         if (mapBackground != null) {
             mapBackground.dispose();
         }
-
         if (shapeRenderer != null) {
             shapeRenderer.dispose();
         }
+        if (restSiteBackground != null) {
+            restSiteBackground.dispose();
+        }
     }
+
 }
 
