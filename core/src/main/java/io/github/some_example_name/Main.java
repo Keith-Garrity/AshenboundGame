@@ -531,6 +531,17 @@ public class Main extends ApplicationAdapter {
             850,
             950
         );
+        font.setColor(Color.GOLD);
+        font.draw(
+            batch,
+            "Restores 30% of Maximum HP",
+            660,
+            850,
+            600,
+            Align.center,
+            false
+        );
+        font.setColor(Color.WHITE);
         font.draw(
             batch,
             "Continue",
