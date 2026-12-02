@@ -373,6 +373,31 @@ public class Main extends ApplicationAdapter {
         }
         shapeRenderer.end();
         batch.begin();
+
+        // Draw glowing outlines around elite nodes
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        for (List<MapNode> floor : gameMap.getFloors()) {
+            for (MapNode node : floor) {
+                if (node.getType() == MapNode.NodeType.ELITE) {
+                    // Outer glow
+                    shapeRenderer.setColor(Color.ORANGE);
+                    shapeRenderer.circle(
+                        node.getX(),
+                        node.getY(),
+                        35
+                    );
+                    // Inner glow
+                    shapeRenderer.setColor(Color.GOLD);
+                    shapeRenderer.circle(
+                        node.getX(),
+                        node.getY(),
+                        29
+                    );
+                }
+            }
+        }
+        shapeRenderer.end();
+
         // Draw nodes
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         for (List<MapNode> floor : gameMap.getFloors()) {
@@ -408,21 +433,21 @@ public class Main extends ApplicationAdapter {
             return Color.GRAY;
         }
         if (node.isVisited()) {
-            return Color.GOLD;
+            return Color.PURPLE;
         }
         switch (node.getType()) {
             case START:
-                return Color.GOLD;
+                return Color.BLACK;
             case ENEMY:
-                return Color.SCARLET;
+                return Color.YELLOW;
             case ELITE:
-                return Color.RED;
+                return Color.ORANGE;
             case REST:
                 return Color.GREEN;
             case RANDOM:
-                return Color.PURPLE;
+                return Color.BLUE;
             case BOSS:
-                return Color.ORANGE;
+                return Color.SCARLET;
             default:
                 return Color.WHITE;
         }
@@ -449,6 +474,9 @@ public class Main extends ApplicationAdapter {
                             startCombat(createRandomEnemy());
                             break;
                         case ELITE:
+                            combatStartedFromMap = true;
+                            startCombat(createRandomElite());
+                            break;
                         case BOSS:
                             combatStartedFromMap = true;
                             startCombat(new Wolf()); // Temporary set as the boss
@@ -480,6 +508,11 @@ public class Main extends ApplicationAdapter {
             default:
                 return new Wolf();
         }
+    }
+
+    private Enemy createRandomElite() {
+        Enemy basicEnemy = createRandomEnemy();
+        return new EliteEnemy(basicEnemy);
     }
 
     private void startCombat(Enemy enemy) {
