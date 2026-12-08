@@ -12,6 +12,7 @@ public class Combat {
     private final List<String> log = new ArrayList<>();
     private int turn = 1;
     private int playerBlock = 0;
+    private int totalDamageDealt = 0;
 
     public Combat(Character player, Enemy enemy) {
         this.player = player;
@@ -42,6 +43,7 @@ public class Combat {
                 baseDamage * player.getInventory().getDamageMultiplier()
             );
             enemy.takeDamage(damage);
+            totalDamageDealt += damage;
             parts.add("deals " + damage + " damage");
 
         }
@@ -112,6 +114,7 @@ public class Combat {
     public Enemy getEnemy() { return enemy; }
     public int getTurn() { return turn; }
     public int getPlayerBlock() { return playerBlock; }
+    public int getTotalDamageDealt() { return totalDamageDealt; }
 
     /** The last three log lines. */
     public List<String> getRecentLog() {

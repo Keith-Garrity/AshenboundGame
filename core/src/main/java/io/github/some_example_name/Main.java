@@ -85,6 +85,15 @@ public class Main extends ApplicationAdapter {
     private List<Item> droppedItems = new java.util.ArrayList<>();
     private boolean dropsGenerated = false;
 
+    // Victory screen and run statistics
+    private boolean inVictory = false;
+    private int totalDamageDealt = 0;
+    private int enemiesKilled = 0;
+    private long runStartTime;
+    private long runCompletionTime;
+    private long bestRunTime = -1;
+    private com.badlogic.gdx.Preferences preferences;
+
     @Override
     public void create() {
         batch = new SpriteBatch();
@@ -127,6 +136,10 @@ public class Main extends ApplicationAdapter {
 
         combatDoneButton = new Button("Continue", font, 0.5f, 0.12f);
         combatDoneButton.setBoxSize(360, 72);
+
+        //victory
+        preferences = Gdx.app.getPreferences("AshenboundRecords");
+        bestRunTime = preferences.getLong("bestRunTime", -1);
 
         /* Attack Screen */
         for (int i = 0; i < abilityButtons.length; i++) {
@@ -460,7 +473,6 @@ public class Main extends ApplicationAdapter {
         font.draw(batch, "Previous Location", 190, 645);
     }
 
-
     private Color getNodeColor(MapNode node) {
         if (node.isCompleted()) {
             return Color.GRAY;
@@ -487,6 +499,12 @@ public class Main extends ApplicationAdapter {
     }
 
     private void updateMap() {
+        // Testing shortcut: press B to fight the Bandit Leader
+        if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
+            combatStartedFromMap = true;
+            startCombat(new BanditLeader());
+            return;
+        }
         // Open or close inventory
         if (Gdx.input.isKeyJustPressed(Input.Keys.I)) {
             inventoryOpen = !inventoryOpen;
@@ -522,7 +540,7 @@ public class Main extends ApplicationAdapter {
                             break;
                         case BOSS:
                             combatStartedFromMap = true;
-                            startCombat(new Wolf());
+                            startCombat(new BanditLeader());
                             break;
                         case REST:
                             inRestSite = true;
@@ -911,11 +929,18 @@ public class Main extends ApplicationAdapter {
             dropsGenerated = true;
         }
         if (!combat.isOver()) {
-            for (int i = 0; i < abilityButtons.length; i++) {
+            int abilityCount = Math.min(
+                abilityButtons.length,
+                combat.getAbilities().size()
+            );
+            for (int i = 0; i < abilityCount; i++) {
                 Ability ability = combat.getAbilities().get(i);
                 int cooldown = combat.getCooldownLeft(i);
-                abilityButtons[i].setText(cooldown > 0 ? ability.getName() + " (" + cooldown + ")"
-                    : ability.getName());
+                abilityButtons[i].setText(
+                    cooldown > 0
+                        ? ability.getName() + " (" + cooldown + ")"
+                        : ability.getName()
+                );
                 abilityButtons[i].setDisabled(cooldown > 0);
                 if (abilityButtons[i].update(viewport)) {
                     combat.useAbility(i);
@@ -924,7 +949,28 @@ public class Main extends ApplicationAdapter {
         } else if (combatDoneButton.update(viewport)) {
             inCombat = false;
             if (combat.playerWon()) {
-                if (combatStartedFromMap) {
+                // Add statistics from this battle
+                totalDamageDealt += combat.getTotalDamageDealt();
+                enemiesKilled++;
+                // Check if the final boss was defeated
+                if (combat.getEnemy() instanceof BanditLeader) {
+                    runCompletionTime =
+                        System.nanoTime() - runStartTime;
+                    // Update best speedrun record
+                    if (bestRunTime == -1 ||
+                        runCompletionTime < bestRunTime) {
+                        bestRunTime = runCompletionTime;
+                        preferences.putLong(
+                            "bestRunTime",
+                            bestRunTime
+                        );
+                        preferences.flush();
+                    }
+                    inVictory = true;
+                    inMap = false;
+                    inGame = true;
+                    combatStartedFromMap = false;
+                } else if (combatStartedFromMap) {
                     gameMap.completeCurrentNode();
                     inMap = true;
                     combatStartedFromMap = false;
@@ -935,7 +981,73 @@ public class Main extends ApplicationAdapter {
                 combatStartedFromMap = false;
             }
         }
+    }
 
+    private String formatRunTime(long timeNanos) {
+        if (timeNanos < 0) {
+            return "--:--";
+        }
+        long totalSeconds = timeNanos / 1_000_000_000L;
+        long minutes = totalSeconds / 60;
+        long seconds = totalSeconds % 60;
+        long milliseconds =
+            (timeNanos / 1_000_000L) % 1000;
+        return String.format(
+            "%02d:%02d.%03d",
+            minutes,
+            seconds,
+            milliseconds
+        );
+    }
+
+    private void drawVictoryScreen() {
+        // Background
+        batch.draw(gameBackground, 0, 0, 1920, 1080);
+        // Dark overlay
+        batch.setColor(0f, 0f, 0f, 0.75f);
+        batch.draw(pixel, 0, 0, 1920, 1080);
+        batch.setColor(Color.WHITE);
+        // Main panel
+        drawPanel(350, 120, 1220, 850);
+        font.getData().setScale(3.5f);
+        // Title
+        font.setColor(Color.GOLD);
+        font.draw(batch, "VICTORY", 0, 875, 1920,
+            Align.center, false);
+        font.getData().setScale(2f);
+        font.setColor(Color.WHITE);
+        // Character portrait
+        if (portrait != null) {
+            batch.draw(portrait, 480, 380, 300, 400);
+        }
+        // Character details
+        font.setColor(Color.GOLD);
+        font.draw(batch, "HERO", 850, 770);
+        font.setColor(Color.WHITE);
+        font.draw(batch, "Name: " + player.getName(), 850, 710);
+        font.draw(batch, "Class: "
+            + player.getCharacterClass().getName(), 850, 650);
+        font.draw(batch, "Level: " + player.getLevel(), 850, 590);
+        // Run statistics
+        font.setColor(Color.GOLD);
+        font.draw(batch, "RUN STATISTICS", 850, 500);
+        font.setColor(Color.WHITE);
+        font.draw(batch, "Damage Dealt: " + totalDamageDealt, 850, 440);
+        font.draw(batch, "Health Healed: "
+            + player.getTotalHealing(), 850, 390);
+        font.draw(batch, "Enemies Killed: " + enemiesKilled, 850, 340);
+        // Speedrun time
+        font.setColor(Color.GOLD);
+        font.draw(batch, "COMPLETION TIME", 850, 260);
+        font.setColor(Color.WHITE);
+        font.draw(batch, formatRunTime(runCompletionTime), 850, 210);
+        // Personal best
+        font.setColor(Color.GOLD);
+        font.draw(batch, "BEST RECORD", 850, 160);
+        font.setColor(Color.WHITE);
+        font.draw(batch, formatRunTime(bestRunTime), 1150, 160);
+        font.getData().setScale(3f);
+        font.setColor(Color.WHITE);
     }
 
     @Override
@@ -952,88 +1064,97 @@ public class Main extends ApplicationAdapter {
                 inGame = true;
                 gameMap = new GameMap();
                 inMap = true;
-            }
-        } else if (!inGame) {
-            if (newGameButton.update(viewport)) {
-                characterCreation = true;
-                selectedClass = new Knight();
-                selectedGender = Gender.MALE;
-                playerName = NameGenerator.randomName(selectedGender);
-                typingName = false;
-                updatePortrait();
-            }
-            if (loadGameButton.update(viewport)) {
-                System.out.println("Load Game clicked!");
-            }
-            if (settingsButton.update(viewport)) {
-                System.out.println("Settings clicked!");
-            }
-            if (quitButton.update(viewport)) {
-                Gdx.app.exit();
-            }
-        } else if (inCombat){
-            updateCombat();
-        }
-        else if (inRestSite) {
-            updateRestSite();
-        } else if (inMap) {
-            updateMap();
+                // Reset statistics for the new run
+                totalDamageDealt = 0;
+                enemiesKilled = 0;
+                // Start speedrun timer
+                runStartTime = System.nanoTime();
+                runCompletionTime = 0;
+            } else if (inVictory) {
+                // Victory screen is displayed until a future menu button is added
+            } else if (!inGame) {
+                if (newGameButton.update(viewport)) {
+                    characterCreation = true;
+                    selectedClass = new Knight();
+                    selectedGender = Gender.MALE;
+                    playerName = NameGenerator.randomName(selectedGender);
+                    typingName = false;
+                    updatePortrait();
+                }
+                if (loadGameButton.update(viewport)) {
+                    System.out.println("Load Game clicked!");
+                }
+                if (settingsButton.update(viewport)) {
+                    System.out.println("Settings clicked!");
+                }
+                if (quitButton.update(viewport)) {
+                    Gdx.app.exit();
+                }
+            } else if (inCombat) {
+                updateCombat();
+            } else if (inRestSite) {
+                updateRestSite();
+            } else if (inMap) {
+                updateMap();
 
-        } else { // game screen
-            if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
-                startCombat(new Wolf());
+            } else { // game screen
+                if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
+                    startCombat(new Wolf());
+                }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                    paused = !paused;
+                }
+                if (paused) {
+                    if (pauseMenu.continueButton.update(viewport)) {
+                        paused = false;
+                    }
+                    if (pauseMenu.saveGameButton.update(viewport)) {
+                        System.out.println("Save Game clicked!");
+                    }
+                    if (pauseMenu.mainMenuButton.update(viewport)) {
+                        paused = false;
+                        inGame = false;
+                    }
+                    if (pauseMenu.settingsButton.update(viewport)) {
+                        System.out.println("Pause Settings clicked!");
+                    }
+                }
             }
-            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-                paused = !paused;
-            }
-            if (paused) {
-                if (pauseMenu.continueButton.update(viewport)) {
-                    paused = false;
-                }
-                if (pauseMenu.saveGameButton.update(viewport)) {
-                    System.out.println("Save Game clicked!");
-                }
-                if (pauseMenu.mainMenuButton.update(viewport)) {
-                    paused = false;
-                    inGame = false;
-                }
-                if (pauseMenu.settingsButton.update(viewport)) {
-                    System.out.println("Pause Settings clicked!");
-                }
-            }
-        }
 
-        // ---------- DRAWING ----------
-        batch.begin();
-        if (characterCreation) {
-            batch.draw(gameBackground, 0, 0, 1920, 1080);
-            drawCharacterCreation();
-        } else if (characterOverview){
-            drawCharacterOverview();
-        }else if (!inGame) {
-            batch.draw(image, 0, 0, 1920, 1080);
-            newGameButton.draw(batch);
-            loadGameButton.draw(batch);
-            settingsButton.draw(batch);
-            quitButton.draw(batch);
-        } else if (inCombat) {
-            drawCombat();
-        } else if (inRestSite) {
-            drawRestSite();
-        } else if (inMap) {
-            if (inventoryOpen) {
-                drawInventory();
+            // ---------- DRAWING ----------
+            batch.begin();
+            if (characterCreation) {
+                batch.draw(gameBackground, 0, 0, 1920, 1080);
+                drawCharacterCreation();
+            } else if (characterOverview) {
+                drawCharacterOverview();
+            } else if (!inGame) {
+                batch.draw(image, 0, 0, 1920, 1080);
+                newGameButton.draw(batch);
+                loadGameButton.draw(batch);
+                settingsButton.draw(batch);
+                quitButton.draw(batch);
+            } else if (inVictory) {
+                drawVictoryScreen();
+            } else if (inCombat) {
+                drawCombat();
+            } else if (inRestSite) {
+                drawRestSite();
+            } else if (inMap) {
+                if (inventoryOpen) {
+                    drawInventory();
+                } else {
+                    drawMap();
+                }
             } else {
-                drawMap();
+                // Normal gameplay screen
+                batch.draw(gameBackground, 0, 0, 1920, 1080);
+                if (paused) {
+                    pauseMenu.draw(batch);
+                }
             }
-        } else {
-            // Normal gameplay screen
-            batch.draw(gameBackground, 0, 0, 1920, 1080);
-            if (paused) {
-                pauseMenu.draw(batch);
-            }
+            batch.end();
         }
-        batch.end();
     }
 
     @Override /*Deletes Everything at the End */
@@ -1061,7 +1182,5 @@ public class Main extends ApplicationAdapter {
         if (restSiteBackground != null) {
             restSiteBackground.dispose();
         }
-    }
-
-}
+    }}
 

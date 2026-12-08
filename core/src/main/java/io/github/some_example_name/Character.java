@@ -10,6 +10,8 @@ public class Character {
     private int health;
     public int statPoints = 0;
     private Inventory inventory = new Inventory();
+    private int totalHealing = 0;
+
     /** Make a character with a name you choose. */
     public Character(String name, CharacterClass characterClass, Gender gender) {
         this.name = name;
@@ -34,7 +36,9 @@ public class Character {
     }
 
     public void heal(int amount) {
+        int before = health;
         health = Math.min(maxHealth, health + amount);
+        totalHealing += health - before;
     }
 
     public boolean isAlive() {
@@ -57,8 +61,7 @@ public class Character {
 
     public void healAtRestSite() {
         int healingAmount = (int) Math.ceil(maxHealth * 0.30);
-
-        health = Math.min(maxHealth, health + healingAmount);
+        heal(healingAmount);
     }
 
     public Inventory getInventory() {
@@ -68,9 +71,12 @@ public class Character {
     public boolean useHealthPotion() {
         if (inventory.usePotion()) {
             int healingAmount = (int) Math.ceil(maxHealth * 0.30);
-            health = Math.min(maxHealth, health + healingAmount);
+            heal(healingAmount);
             return true;
         }
         return false;
+    }
+    public int getTotalHealing() {
+        return totalHealing;
     }
 }
