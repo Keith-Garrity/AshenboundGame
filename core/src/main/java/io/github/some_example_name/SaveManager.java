@@ -264,4 +264,32 @@ public class SaveManager {
         }
         return "Empty Slot";
     }
+    public void completeRun(int runID, int playerID, long completionTime) {
+        String updateRun =
+            "UPDATE Run SET EndTime = NOW(), Result = ?, SpeedRunTime = ? WHERE RunID = ?";
+        String updateBestTime =
+            "UPDATE PlayerData SET BestTime = ? " +
+                "WHERE PlayerID = ? AND (BestTime IS NULL OR BestTime = 0 OR BestTime > ?)";
+        try (Connection conn = DriverManager.getConnection(
+            "jdbc:mysql://localhost:3306/rpg_game",
+            System.getenv("ASHENBOUND_DB_USER"),
+            System.getenv("ASHENBOUND_DB_PASSWORD"))) {
+            // Update the completed run
+            try (PreparedStatement stmt = conn.prepareStatement(updateRun)) {
+                stmt.setString(1, "Victory");
+                stmt.setLong(2, completionTime);
+                stmt.setInt(3, runID);
+                stmt.executeUpdate();
+            }
+            // Update the player's best time if this run is faster
+            try (PreparedStatement stmt = conn.prepareStatement(updateBestTime)) {
+                stmt.setLong(1, completionTime);
+                stmt.setInt(2, playerID);
+                stmt.setLong(3, completionTime);
+                stmt.executeUpdate();
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
 }

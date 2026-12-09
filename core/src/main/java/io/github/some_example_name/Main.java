@@ -961,6 +961,29 @@ public class Main extends ApplicationAdapter {
             );
             dropsGenerated = true;
         }
+        // Immediately finish the run when the final boss is defeated
+        if (combat.isOver() && combat.playerWon()
+            && combat.getEnemy() instanceof BanditLeader) {
+            // Add final battle statistics
+            totalDamageDealt += combat.getTotalDamageDealt();
+            enemiesKilled++;
+            // Calculate completion time
+            runCompletionTime = System.nanoTime() - runStartTime;
+            saveManager.completeRun(runID, playerID, runCompletionTime);
+            // Update personal best
+            if (bestRunTime == -1 || runCompletionTime < bestRunTime) {
+                bestRunTime = runCompletionTime;
+                preferences.putLong("bestRunTime", bestRunTime);
+                preferences.flush();
+            }
+            // Switch directly to the Victory screen
+            inCombat = false;
+            inVictory = true;
+            inMap = false;
+            inGame = true;
+            combatStartedFromMap = false;
+            return;
+        }
         if (!combat.isOver()) {
             int abilityCount = Math.min(
                 abilityButtons.length,
