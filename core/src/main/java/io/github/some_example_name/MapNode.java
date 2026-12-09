@@ -66,4 +66,8 @@ public class MapNode {
     public boolean isAvailable() {
         return !visited;
     }
+    public void restoreState(boolean wasVisited, boolean wasCompleted) {
+        this.visited = wasVisited;
+        this.completed = wasCompleted;
+    }
 }

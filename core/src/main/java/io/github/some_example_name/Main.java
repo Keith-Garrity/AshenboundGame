@@ -1109,7 +1109,28 @@ public class Main extends ApplicationAdapter {
                         paused = false;
                     }
                     if (pauseMenu.saveGameButton.update(viewport)) {
-                        System.out.println("Save Game clicked!");
+                        GameSaveData saveData = GameSaveData.create(
+                            player.getName(),
+                            player.getCharacterClass().getName(),
+                            player.getGender().name(),
+                            player.getLevel(),
+                            player.getHealth(),
+                            player.getMaxHealth(),
+                            player.getStatPoints(),
+                            nventory,
+                            gameMap
+                        );
+
+                        String jsonData = saveData.toJson();
+
+                        saveGameRepository.saveGame(
+                            playerID,
+                            runID,
+                            1,
+                            gameMap.getCurrentFloor(),
+                            0,
+                            jsonData
+                        );
                     }
                     if (pauseMenu.mainMenuButton.update(viewport)) {
                         paused = false;

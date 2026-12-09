@@ -34,6 +34,7 @@ public class AshenboundLauncherApp {
         //// They can also be loaded from the root of assets/ .
         configuration.setWindowIcon("ashenbound128.png", "ashenbound64.png", "ashenbound32.png", "ashenbound16.png");
 
+
         return configuration;
     }
 }

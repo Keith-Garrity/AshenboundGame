@@ -3,6 +3,7 @@ package io.github.some_example_name;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import com.badlogic.gdx.utils.Json;
 public class Inventory {
 
     private Item weapon;
@@ -130,4 +131,30 @@ public class Inventory {
     public int getPotions() {
         return potions;
     }
+
+    // Convert inventory contents into JSON.
+    public String saveInventory() {
+        InventorySaveData data = new InventorySaveData();
+        data.weapon = weapon == null ? null : weapon.name();
+        data.armor = armor == null ? null : armor.name();
+        data.weaponEquipped = equippedWeapon != null;
+        data.armorEquipped = equippedArmor != null;
+        data.potions = potions;
+        Json json = new Json();
+        return json.toJson(data);
+    }
+    // Restore inventory contents from JSON.
+    public void loadInventory(String saveData) {
+        Json json = new Json();
+        InventorySaveData data =
+            json.fromJson(InventorySaveData.class, saveData);
+        weapon = data.weapon == null
+            ? null : Item.valueOf(data.weapon);
+        armor = data.armor == null
+            ? null : Item.valueOf(data.armor);
+        equippedWeapon = data.weaponEquipped ? weapon : null;
+        equippedArmor = data.armorEquipped ? armor : null;
+        potions = Math.max(0, Math.min(MAX_POTIONS, data.potions));
+    }
+
 }

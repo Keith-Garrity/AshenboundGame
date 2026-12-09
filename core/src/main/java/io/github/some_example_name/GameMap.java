@@ -3,6 +3,7 @@ package io.github.some_example_name;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import com.badlogic.gdx.utils.Json;
 
 public class GameMap {
     public static final int TOTAL_FLOORS = 20;
@@ -10,7 +11,12 @@ public class GameMap {
     private final Random random = new Random();
     private MapNode currentNode;
     public GameMap() {
-        generateMap();
+        this(true);
+    }
+    private GameMap(boolean generate) {
+        if (generate) {
+            generateMap();
+        }
     }
 
     private void generateMap() {
@@ -140,4 +146,109 @@ public class GameMap {
     public boolean isBossFloor() {
         return currentNode.getType() == MapNode.NodeType.BOSS;
     }
+
+
+    // Convert the current map into JSON for saving.
+    public String saveMap() {
+        GameMapSaveData data = new GameMapSaveData();
+        data.currentFloor = currentNode.getFloor();
+        data.currentNodeNumber = currentNode.getNodeNumber();
+        // Save every node on every floor.
+        for (List<MapNode> floor : floors) {
+            for (MapNode node : floor) {
+                GameMapSaveData.NodeData nodeData =
+                    new GameMapSaveData.NodeData();
+                nodeData.floor = node.getFloor();
+                nodeData.nodeNumber = node.getNodeNumber();
+                nodeData.type = node.getType().name();
+                nodeData.x = node.getX();
+                nodeData.y = node.getY();
+                nodeData.visited = node.isVisited();
+                nodeData.completed = node.isCompleted();
+                data.nodes.add(nodeData);
+                // Save every connection using floor/node numbers.
+                for (MapNode connected : node.getConnectedNodes()) {
+                    GameMapSaveData.ConnectionData connection =
+                        new GameMapSaveData.ConnectionData();
+
+                    connection.fromFloor = node.getFloor();
+                    connection.fromNode = node.getNodeNumber();
+                    connection.toFloor = connected.getFloor();
+                    connection.toNode = connected.getNodeNumber();
+
+                    data.connections.add(connection);
+                }
+            }
+        }
+        Json json = new Json();
+        return json.toJson(data);
+    }
+
+    // Reconstruct a map from previously saved JSON.
+    public static GameMap loadMap(String saveData) {
+        Json json = new Json();
+        GameMapSaveData data =
+            json.fromJson(GameMapSaveData.class, saveData);
+        if (data == null || data.nodes == null || data.nodes.isEmpty()) {
+            throw new IllegalArgumentException("Invalid saved map data.");
+        }
+        GameMap map = new GameMap(false);
+        // Recreate the floors and nodes.
+        for (GameMapSaveData.NodeData nodeData : data.nodes) {
+            while (map.floors.size() <= nodeData.floor) {
+                map.floors.add(new ArrayList<>());
+            }
+            MapNode node = new MapNode(
+                nodeData.floor,
+                nodeData.nodeNumber,
+                MapNode.NodeType.valueOf(nodeData.type),
+                nodeData.x,
+                nodeData.y
+            );
+            node.restoreState(nodeData.visited, nodeData.completed);
+            map.floors.get(nodeData.floor).add(node);
+        }
+        // Recreate all connections.
+        for (GameMapSaveData.ConnectionData connection : data.connections) {
+            MapNode from = map.findNode(
+                connection.fromFloor,
+                connection.fromNode
+            );
+            MapNode to = map.findNode(
+                connection.toFloor,
+                connection.toNode
+            );
+            if (from == null || to == null) {
+                throw new IllegalArgumentException(
+                    "Saved map contains an invalid connection."
+                );
+            }
+            from.connectTo(to);
+        }
+        // Restore the player's current position.
+        map.currentNode = map.findNode(
+            data.currentFloor,
+            data.currentNodeNumber
+        );
+        if (map.currentNode == null) {
+            throw new IllegalArgumentException(
+                "Saved current map node could not be found."
+            );
+        }
+        return map;
+    }
+    // Find a node using its floor and node number.
+    private MapNode findNode(int floor, int nodeNumber) {
+        if (floor < 0 || floor >= floors.size()) {
+            return null;
+        }
+        for (MapNode node : floors.get(floor)) {
+
+            if (node.getNodeNumber() == nodeNumber) {
+                return node;
+            }
+        }
+        return null;
+    }
+
 }
