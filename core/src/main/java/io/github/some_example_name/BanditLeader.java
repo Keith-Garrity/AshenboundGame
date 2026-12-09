@@ -3,7 +3,7 @@ public class BanditLeader extends Enemy {
     public BanditLeader() {
         super(
             "Bandit Leader",
-            50, /*realistically would be 175 */
+            20, /*realistically would be 175 */
             0, /*realistically would be 10 */
             0, /* realistically would be like 4 */
             "The ruthless leader of the bandits who destroyed your home and killed your parents."
