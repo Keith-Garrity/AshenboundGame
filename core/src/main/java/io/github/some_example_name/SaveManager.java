@@ -20,6 +20,92 @@ public class SaveManager {
         }
         return DriverManager.getConnection(URL, USER, PASSWORD);
     }
+
+    // Create a default settings record and return its generated ID.
+    public int createDefaultSettings() throws SQLException {
+
+        String sql = "INSERT INTO GameSettings () VALUES ()";
+
+        try (Connection connection = connect();
+             PreparedStatement statement =
+                 connection.prepareStatement(
+                     sql,
+                     java.sql.Statement.RETURN_GENERATED_KEYS
+                 )) {
+
+            statement.executeUpdate();
+
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+
+        throw new SQLException("Could not create settings record.");
+    }
+    // Create a player profile and return its generated PlayerID.
+    public int createPlayer() throws SQLException {
+        int settingsID = createDefaultSettings();
+        String sql =
+            "INSERT INTO PlayerData (SettingsID) VALUES (?)";
+        try (Connection connection = connect();
+             PreparedStatement statement =
+                 connection.prepareStatement(
+                     sql,
+                     java.sql.Statement.RETURN_GENERATED_KEYS
+                 )) {
+            statement.setInt(1, settingsID);
+            statement.executeUpdate();
+
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("Could not create player record.");
+    }
+    public int createCharacter(int classType) throws SQLException {
+        String sql =
+            "INSERT INTO `Character` (ClassType) VALUES (?)";
+        try (Connection connection = connect();
+             PreparedStatement statement =
+                 connection.prepareStatement(
+                     sql,
+                     java.sql.Statement.RETURN_GENERATED_KEYS
+                 )) {
+            statement.setInt(1, classType);
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("Could not create character record.");
+    }
+    public int createRun(int playerID, int characterID) throws SQLException {
+        String sql =
+            "INSERT INTO Run (PlayerID, CharacterID, StartTime) " +
+                "VALUES (?, ?, CURRENT_TIMESTAMP)";
+        try (Connection connection = connect();
+             PreparedStatement statement =
+                 connection.prepareStatement(
+                     sql,
+                     java.sql.Statement.RETURN_GENERATED_KEYS
+                 )) {
+            statement.setInt(1, playerID);
+            statement.setInt(2, characterID);
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("Could not create run record.");
+    }
     // Save or overwrite one of the player's three slots.
     public void saveGame(
         int playerID,
@@ -60,9 +146,17 @@ public class SaveManager {
             statement.executeUpdate();
         }
     }
+    private void validateSlot(int slotNumber) {
+        if (slotNumber < 1 || slotNumber > 3) {
+            throw new IllegalArgumentException(
+                "Slot number must be 1, 2, or 3."
+            );
+        }
+    }
     // Load the JSON data from a selected slot.
     public String loadGame(int playerID, int slotNumber)
         throws SQLException {
+        validateSlot(slotNumber);
         String sql =
             "SELECT SaveData FROM SaveGame " +
                 "WHERE PlayerID = ? AND SlotNumber = ?";
@@ -80,10 +174,42 @@ public class SaveManager {
 
         return null;
     }
+    public int getRunID(int playerID, int slotNumber)
+        throws SQLException {
+        validateSlot(slotNumber);
+        String sql =
+            "SELECT RunID FROM SaveGame " +
+                "WHERE PlayerID = ? AND SlotNumber = ?";
+        try (Connection connection = connect();
+             PreparedStatement statement =
+                 connection.prepareStatement(sql)) {
+            statement.setInt(1, playerID);
+            statement.setInt(2, slotNumber);
+            try (ResultSet results = statement.executeQuery()) {
+                if (results.next()) {
+                    return results.getInt("RunID");
+                }
+            }
+        }
 
+        return -1;
+    }
+    public int getMostRecentPlayerID() throws SQLException {
+        String sql = "SELECT MAX(PlayerID) AS PlayerID FROM PlayerData";
+        try (Connection connection = connect();
+             PreparedStatement statement =
+                 connection.prepareStatement(sql);
+             ResultSet results = statement.executeQuery()) {
+            if (results.next()) {
+                return results.getInt("PlayerID");
+            }
+        }
+        return -1;
+    }
     // Check whether a slot contains a save.
     public boolean slotExists(int playerID, int slotNumber)
         throws SQLException {
+        validateSlot(slotNumber);
         String sql =
             "SELECT SaveID FROM SaveGame " +
                 "WHERE PlayerID = ? AND SlotNumber = ?";
@@ -101,6 +227,7 @@ public class SaveManager {
     // Delete a selected save slot.
     public void deleteSave(int playerID, int slotNumber)
         throws SQLException {
+        validateSlot(slotNumber);
         String sql =
             "DELETE FROM SaveGame " +
                 "WHERE PlayerID = ? AND SlotNumber = ?";
@@ -115,6 +242,7 @@ public class SaveManager {
     // Get a readable description for the load screen.
     public String getSlotDescription(int playerID, int slotNumber)
         throws SQLException {
+        validateSlot(slotNumber);
         String sql =
             "SELECT c.Level, s.CurrentFloor, s.SaveTime " +
                 "FROM SaveGame s " +

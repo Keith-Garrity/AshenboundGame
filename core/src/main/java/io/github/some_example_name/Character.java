@@ -25,6 +25,29 @@ public class Character {
     public Character(CharacterClass characterClass, Gender gender) {
         this(NameGenerator.randomName(gender), characterClass, gender);
     }
+    /** charachter class used for saving data **/
+    public Character(
+        String name,
+        CharacterClass characterClass,
+        Gender gender,
+        int level,
+        int maxHealth,
+        int health,
+        int statPoints,
+        int totalHealing,
+        Inventory inventory) {
+        this.name = name;
+        this.characterClass = characterClass;
+        this.gender = gender;
+        this.level = level;
+        this.maxHealth = maxHealth;
+        this.health = Math.max(0, Math.min(health, maxHealth));
+        this.statPoints = statPoints;
+        this.totalHealing = totalHealing;
+        this.inventory = inventory;
+    }
+
+
     /** File to load for this character's picture, e.g. "characters/knight_male.png". */
     public String getImagePath() {
         return "characters/" + characterClass.getName().toLowerCase()
