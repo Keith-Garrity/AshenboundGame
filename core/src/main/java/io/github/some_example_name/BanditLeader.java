@@ -19,7 +19,7 @@ public class BanditLeader extends Enemy {
                 return "Ruthless Execution";
             }
             switch (turn % 3) {
-                case 0: return "Wolf's Fury";
+                case 0: return "Donkey Kong Smash";
                 case 1: return "Heavy Cleave";
                 default: return "Savage Slash";
             }
@@ -27,7 +27,7 @@ public class BanditLeader extends Enemy {
         switch (turn % 3) {
             case 0: return "Heavy Cleave";
             case 1: return "Savage Slash";
-            default: return "Wolf's Fury";
+            default: return "Donkey Kong Smash";
         }
     }
     @Override
