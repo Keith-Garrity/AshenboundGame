@@ -2,7 +2,7 @@ package io.github.some_example_name;
 
 public class Zombie extends Enemy {
     public Zombie() {
-        super("Zombie", 80, 6, 3,
+        super("Zombie", 80, 4, 2,
             "A slow, tough corpse. It only attacks every other turn.");
     }
     @Override

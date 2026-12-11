@@ -66,6 +66,13 @@ public class SaveManager {
         }
         throw new SQLException("Could not create player record.");
     }
+    public int getOrCreatePlayer() throws SQLException {
+        int existingPlayerID = getMostRecentPlayerID();
+        if (existingPlayerID != -1) {
+            return existingPlayerID;
+        }
+        return createPlayer();
+    }
     public int createCharacter(int classType) throws SQLException {
         String sql =
             "INSERT INTO `Character` (ClassType) VALUES (?)";
@@ -105,6 +112,38 @@ public class SaveManager {
             }
         }
         throw new SQLException("Could not create run record.");
+    }
+    // Find the first available save slot.
+    // Returns 1, 2, or 3. Returns -1 if all slots are occupied.
+    public int getNextAvailableSlot(int playerID) throws SQLException {
+        for (int slot = 1; slot <= 3; slot++) {
+            if (!slotExists(playerID, slot)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+    // Automatically save in the next available slot.
+    public int saveToNextAvailableSlot(
+        int playerID,
+        int runID,
+        int currentFloor,
+        int currentMap,
+        String saveData) throws SQLException {
+        int slotNumber = getNextAvailableSlot(playerID);
+        // All three slots are occupied.
+        if (slotNumber == -1) {
+            return -1;
+        }
+        saveGame(
+            playerID,
+            runID,
+            slotNumber,
+            currentFloor,
+            currentMap,
+            saveData
+        );
+        return slotNumber;
     }
     // Save or overwrite one of the player's three slots.
     public void saveGame(
@@ -201,10 +240,14 @@ public class SaveManager {
                  connection.prepareStatement(sql);
              ResultSet results = statement.executeQuery()) {
             if (results.next()) {
-                return results.getInt("PlayerID");
+                int id = results.getInt("PlayerID");
+                if (results.wasNull()) {
+                    return -1;
+                }
+                return id;
             }
+            return -1;
         }
-        return -1;
     }
     // Check whether a slot contains a save.
     public boolean slotExists(int playerID, int slotNumber)

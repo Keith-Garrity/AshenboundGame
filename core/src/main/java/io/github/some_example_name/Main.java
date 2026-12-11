@@ -46,6 +46,7 @@ public class Main extends ApplicationAdapter {
     private Button nameButton;
     private Button createCharacterButton;
     private Button backButton;
+    private Button loadBackButton;
     private Button randomNameButton;
     private Button beginAdventureButton;
 
@@ -108,6 +109,7 @@ public class Main extends ApplicationAdapter {
     private String slot1Description = "Empty Slot";
     private String slot2Description = "Empty Slot";
     private String slot3Description = "Empty Slot";
+    private boolean savingSlots = false;
 
     @Override
     public void create() {
@@ -134,9 +136,16 @@ public class Main extends ApplicationAdapter {
         loadGameButton = new Button("Load Game", font, 0.5f, 0.20f);
         settingsButton = new Button("Settings", font, 0.5f, 0.12f);
         quitButton = new Button("Quit Game", font, 0.5f, 0.04f);
+
+        //load screen
         slot1Button = new Button("Slot 1", font, 0.5f, 0.55f);
         slot2Button = new Button("Slot 2", font, 0.5f, 0.40f);
         slot3Button = new Button("Slot 3", font, 0.5f, 0.25f);
+        loadBackButton = new Button("Back", font, 0.08f, 0.08f);
+            // Increase save slot button dimensions
+        slot1Button.setBoxSize(1100, 100);
+        slot2Button.setBoxSize(1100, 100);
+        slot3Button.setBoxSize(1100, 100);
 
         /*Character Creation Buttons*/
         knightButton = new Button("Knight", font, 0.25f, 0.35f);
@@ -201,6 +210,29 @@ public class Main extends ApplicationAdapter {
             slot3Button.setText("Slot 3: " + slot3Description);
         } catch (SQLException e) {
             System.err.println("Could not retrieve save slots:");
+            e.printStackTrace();
+        }
+    }
+
+    // Saves the current game into whichever slot the player selected.
+    private void saveToSelectedSlot(int slotNumber) {
+        try {
+            System.out.println("Attempting to save to slot: " + slotNumber);
+            GameSaveData data = GameSaveData.create(player, gameMap);
+            saveManager.saveGame(
+                playerID,
+                runID,
+                slotNumber,
+                gameMap.getCurrentFloor(),
+                0,
+                data.toJson()
+            );
+            System.out.println("Successfully saved to slot: " + slotNumber);
+            refreshSaveSlots();
+            savingSlots = false;
+            loadScreen = false;
+        } catch (Exception e) {
+            System.err.println("Could not save to slot " + slotNumber);
             e.printStackTrace();
         }
     }
@@ -1154,21 +1186,42 @@ public class Main extends ApplicationAdapter {
         ScreenUtils.clear(0.12f, 0.04f, 0.03f, 1f);
         viewport.apply();
         batch.setProjectionMatrix(viewport.getCamera().combined);
-        // ---------- LOGIC ----------
-        // Open or close pause menu from any gameplay screen
-        if (inGame && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            paused = !paused;
-        }
-        if (characterCreation) {
+        // ---------- INPUT HANDLING ----------
+        // Handle the existing save/load slot screen first.
+        if (loadScreen) {
+            if (slot1Button.update(viewport)) {
+                if (savingSlots) {
+                    saveToSelectedSlot(1);
+                } else if (loadSelectedSlot(1)) {
+                    loadScreen = false;
+                }
+            }
+            if (slot2Button.update(viewport)) {
+                if (savingSlots) {
+                    saveToSelectedSlot(2);
+                } else if (loadSelectedSlot(2)) {
+                    loadScreen = false;
+                }
+            }
+            if (slot3Button.update(viewport)) {
+                if (savingSlots) {
+                    saveToSelectedSlot(3);
+                } else if (loadSelectedSlot(3)) {
+                    loadScreen = false;
+                }
+            }
+            if (loadBackButton.update(viewport)) {
+                loadScreen = false;
+                savingSlots = false;
+            }
+        } else if (characterCreation) {
             updateCharacterCreation();
         } else if (characterOverview) {
             if (beginAdventureButton.update(viewport)) {
                 try {
-                    // Create character record in database
                     int characterID = saveManager.createCharacter(
                         player.getCharacterClass().getId()
                     );
-                    // Create run and retrieve generated RunID
                     runID = saveManager.createRun(playerID, characterID);
                     System.out.println("CharacterID: " + characterID);
                     System.out.println("RunID: " + runID);
@@ -1181,19 +1234,18 @@ public class Main extends ApplicationAdapter {
                 inGame = true;
                 gameMap = new GameMap();
                 inMap = true;
-                // Reset statistics for the new run
                 totalDamageDealt = 0;
                 enemiesKilled = 0;
-                // Start speedrun timer
                 runStartTime = System.nanoTime();
-                runCompletionTime = 0; }
+                runCompletionTime = 0;
+            }
         } else if (inVictory) {
-                // Victory screen is displayed until a future menu button is added
+            // Victory screen remains displayed.
         } else if (!inGame) {
             if (newGameButton.update(viewport)) {
                 try {
-                    playerID = saveManager.createPlayer();
-                    System.out.println("Player created! ID: " + playerID);
+                    playerID = saveManager.getOrCreatePlayer();
+                    System.out.println("Player ID: " + playerID);
                     characterCreation = true;
                     selectedClass = new Knight();
                     selectedGender = Gender.MALE;
@@ -1211,6 +1263,7 @@ public class Main extends ApplicationAdapter {
                         System.out.println("No player profiles found.");
                     } else {
                         refreshSaveSlots();
+                        savingSlots = false;
                         loadScreen = true;
                     }
                 } catch (SQLException e) {
@@ -1223,56 +1276,14 @@ public class Main extends ApplicationAdapter {
             if (quitButton.update(viewport)) {
                 Gdx.app.exit();
             }
-            if (slot1Button.update(viewport)) {
-                if (loadSelectedSlot(1)) {
-                    loadScreen = false;
-                }
-            }
-            if (slot2Button.update(viewport)) {
-                if (loadSelectedSlot(2)) {
-                    loadScreen = false;
-                }
-            }
-            if (slot3Button.update(viewport)) {
-                if (loadSelectedSlot(3)) {
-                    loadScreen = false;
-                }
-            }
-        } else if (inCombat) {
-            updateCombat();
-        } else if (inRestSite) {
-            updateRestSite();
-        } else if (inMap) {
-            updateMap();
-        } else { // game screen
-            if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
-                startCombat(new Wolf());
-            }
-        }
-        // Pause menu controls
-        if (inGame && paused) {
+        } else if (inGame && paused) {
             if (pauseMenu.continueButton.update(viewport)) {
                 paused = false;
             }
             if (pauseMenu.saveGameButton.update(viewport)) {
-                try {
-                    GameSaveData data = GameSaveData.create(player, gameMap);
-                    String jsonData = data.toJson();
-                    System.out.println("PlayerID: " + playerID);
-                    System.out.println("RunID: " + runID);
-                    saveManager.saveGame(
-                        playerID,
-                        runID,
-                        1,
-                        gameMap.getCurrentFloor(),
-                        0,
-                        jsonData
-                    );
-                    System.out.println("Game saved successfully!");
-                } catch (Exception e) {
-                    System.err.println("Could not save game:");
-                    e.printStackTrace();
-                }
+                savingSlots = true;
+                refreshSaveSlots();
+                loadScreen = true;
             }
             if (pauseMenu.mainMenuButton.update(viewport)) {
                 paused = false;
@@ -1282,6 +1293,21 @@ public class Main extends ApplicationAdapter {
             if (pauseMenu.settingsButton.update(viewport)) {
                 System.out.println("Pause Settings clicked!");
             }
+        } else if (inCombat) {
+            updateCombat();
+        } else if (inRestSite) {
+            updateRestSite();
+        } else if (inMap) {
+            updateMap();
+        } else {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
+                startCombat(new Wolf());
+            }
+        }
+        // Toggle pause menu only during gameplay, not while selecting save slots.
+        if (!loadScreen && inGame &&
+            Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            paused = !paused;
         }
         // ---------- DRAWING ----------
         batch.begin();
@@ -1290,27 +1316,22 @@ public class Main extends ApplicationAdapter {
             drawCharacterCreation();
         } else if (characterOverview) {
             drawCharacterOverview();
-        } else if (!inGame) {
-            // Main menu background
-            batch.draw(image, 0, 0, 1920, 1080);
-            if (loadScreen) {
-                // Load Game screen
-                font.setColor(Color.WHITE);
-                font.draw(batch, "LOAD GAME", 800, 900);
-                // Display the three save slots
-                slot1Button.draw(batch);
-                slot2Button.draw(batch);
-                slot3Button.draw(batch);
-                // Return to main menu
-                backButton.draw(batch);
+        } else if (loadScreen) {
+            if (inGame) {
+                batch.draw(gameBackground, 0, 0, 1920, 1080);
             } else {
-                // Main menu
-                newGameButton.draw(batch);
-                loadGameButton.draw(batch);
-                settingsButton.draw(batch);
-                quitButton.draw(batch);
-
+                batch.draw(image, 0, 0, 1920, 1080);
             }
+            font.setColor(Color.WHITE);
+            font.draw(
+                batch,
+                savingSlots ? "SAVE GAME" : "LOAD GAME",
+                0, 740, 1920, Align.center, false
+            );
+            slot1Button.draw(batch);
+            slot2Button.draw(batch);
+            slot3Button.draw(batch);
+            loadBackButton.draw(batch);
         } else if (inVictory) {
             drawVictoryScreen();
         } else if (inCombat) {
@@ -1323,9 +1344,15 @@ public class Main extends ApplicationAdapter {
             } else {
                 drawMap();
             }
+        } else if (!inGame) {
+            batch.draw(image, 0, 0, 1920, 1080);
+            newGameButton.draw(batch);
+            loadGameButton.draw(batch);
+            settingsButton.draw(batch);
+            quitButton.draw(batch);
         } else {
-            // Normal gameplay screen
             batch.draw(gameBackground, 0, 0, 1920, 1080);
+
             font.setColor(Color.WHITE);
             font.draw(batch, "ASHENBOUND GAME SCREEN", 600, 900);
             if (player != null) {
@@ -1334,17 +1361,17 @@ public class Main extends ApplicationAdapter {
                     batch,
                     "Health: " + player.getHealth()
                         + " / " + player.getMaxHealth(),
-                    600,
-                    730
+                    600, 730
                 );
             }
         }
-        // Draw pause menu over the current gameplay screen
-        if (inGame && paused) {
+        // Draw pause menu only when the save/load screen is closed.
+        if (inGame && paused && !loadScreen) {
             pauseMenu.draw(batch);
         }
         batch.end();
     }
+
 
     @Override /*Deletes Everything at the End */
     public void dispose() {
